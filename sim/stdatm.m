@@ -22,6 +22,7 @@ if any(z>11000)
     error('Model only valid up to 11km')
 end
 % Output
+
 Tair = T_0 - L.*z;
 p = p_0 .* ((Tair ./ T_0).^(exponent));
 rho = p ./ (R.*Tair);

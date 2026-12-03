@@ -2,11 +2,8 @@
 % mass drops as propellant burns
 clear, clc, close all;
 format shortE
-
-%% Table
-M_tab  = [0    0.50 0.80 0.85 0.95 1.05 1.12  1.30 1.60 2.00];
-Cd_tab = [0.44 0.44 0.44 0.44 0.60 0.82 0.886 0.80 0.70 0.60];  % placeholder; only 0.80, 0.85, 1.12 from RasAero
 %% Inputs
+useRasAtm       = true;             % true = RasAero's atmosphere, false = stdatm.m
 m_wet           = 6.369;            %mass in kg
 g               = 9.81;             %grav accel in m/s^2
 dt              = 0.00025;            %change in time
@@ -20,6 +17,11 @@ launchAlt       = 0;                 % launch site elevation above sea level, m
 useAtm          = true;
 motorFile       = 'data/AeroTech_L1940X.eng';
 useMassDrop     = true;
+%% Loading RasAero Data from function "loadRasAero"
+ras = loadRasAero();                     % read the CSVs and fit the atmosphere once
+M_tab     = ras.M_tab;                   % Mach points
+Cd_tab    = ras.Cd_tab;                  % Power-Off (coast); saved as the truth curve for extract_Cd
+Cd_on_tab = ras.Cd_on_tab;               % Power-On (boost)
 %% creating arrays
 v = zeros(1, N);
 h = zeros(1, N);
@@ -44,14 +46,22 @@ end
 %% for loop using Euler Method
 for i=(2:N)
     Thr = F_grid(i-1);
-    z = launchAlt + h(i-1);
+    z = launchAlt + h(i-1);                      % altitude above sea level [m]
     if ~useAtm
-        rho = rho_1;
+        rho = rho_1;                             % constant sea-level density
+        [~,~,~,c_snd] = stdatm(0);               % sea-level speed of sound, so M always exists
+    elseif useRasAtm
+        rho   = ras.rho(z);                      % RasAero's density at this altitude
+        c_snd = ras.c(z);                        % RasAero's speed of sound at this altitude
     else
-       [rho,~,~,c_snd] = stdatm(z);
-       M = v(i-1)/c_snd;
+        [rho,~,~,c_snd] = stdatm(z);             % your standard atmosphere
     end
-    Cd = interp1(M_tab, Cd_tab, M, 'pchip');
+    M = v(i-1)/c_snd;                            % Mach number (outside the if, so it is always defined)
+    if t(i-1) <= t_bo
+        Cd = interp1(M_tab, Cd_on_tab, M, 'pchip');  % motor burning: Power-On
+    else
+        Cd = interp1(M_tab, Cd_tab, M, 'pchip');     % coasting: Power-Off
+    end
     D = 0.5.*rho.*S.*Cd.*(v(i-1)*abs(v(i-1)));
     D_hist(i-1) = D;
     M_hist(i-1) = M;
@@ -83,8 +93,8 @@ Cd_hist = Cd_hist(1:i-1);
 i_bo = find(t >= t_bo, 1);
 [v_max, i_vmax] = max(v);
 %% Prints
-fprintf(['Burnout velocity is %.4f m/s at an altitude of %.4f m, happening at %.4fs\n ' ...
-   'Max Velocity: %.4f | Max Acceleration: %.4f'], v(i_bo), h(i_bo), t_bo, max(v), max(a))
+fprintf(['Burnout velocity is %.4f m/s at an altitude of %.4f m, happening at %.4fs\n' ...
+   'Max Velocity: %.4f | Max Acceleration: %.4f\n'], v(i_bo), h(i_bo), t_bo, max(v), max(a))
 if i == N
     fprintf('Reached %.4f before apogee; increase t_max\n', t_max);
 else

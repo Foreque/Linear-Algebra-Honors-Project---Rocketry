@@ -63,14 +63,6 @@ fprintf('max |QR - NE| = %.3e\n', max(abs(c_qr - c_ne)));
 fprintf('max |A''r| = %.3e\n', max(abs(A'*residual)));
 fprintf('max |error| = %.4f %%\n', max(abs(err_pct)));
 
-% Plotting
-Mf = 0.80:0.001:1.20;
-figure
-plot(Mf, interp1(M_tab, Cd_tab, Mf, 'pchip'), 'w-', LineWidth = 1.5); hold on
-plot(nodes, c_qr, 'ro-', LineWidth = 1)
-xlabel('Mach'); ylabel('C_d'); grid on
-legend('Truth (placeholder)', 'Recovered (least squares)', Location = 'northwest')
-title('Cd(M) recovery, noise-free')
 
 %% Noise, Weighted Least Squares, Covariance
 % used ai to fetch information in ADXL357 datasheet, and also the equation
@@ -92,6 +84,8 @@ A_w  = A ./ sig; % divides every row by the standard deviation. Matlab stretches
 b_w  = b_n ./ sig; % divides every row to the noise vector b_n
 c_w = A_w \ b_w; % solves for WLS using by solving linear least-squares via QR decomp
 c_o = A \ b_n; % solves for unscaled OLS on the same data as comparison
+tanT = norm(b_n - A*c_o)/norm(A*c_o);
+fprintf('tan(theta) = %.3e \n kappa *tan(theta) = %.3e\n', tanT, cond(A)*tanT);
 % Computing the largets absolute difference between WLS coefficient and OLS
 % coefficients, then print 
 fprintf('max |WLS - OLS| = %.3e\n', max(abs(c_w - c_o)));
@@ -103,6 +97,15 @@ Cov = Rinv*Rinv'; % solves the covariance matrix
 se = sqrt(diag(Cov)); % standard error; takes the square root of the diagonal of the covariance matrix
                       % diagonal entries represent the variance of each
                       % individual parameter
+% Monte Carlo check of the error bars
+nMC = 200;
+C_mc = zeros(n,nMC);
+for iMC = 1:nMC
+    b_mc = b + sig .* randn(Ns, 1);
+    C_mc(:, iMC) = A_w \ (b_mc ./ sig);
+end
+ratio = std(C_mc, 0, 2) ./ se;
+fprintf('MC std/se: min = %.3f | max = %.3f\n', min(ratio), max(ratio));
 % Computes the relative difference between the QR-derived covariance matrix
 % and the textbook inverse using matrix norms
 fprintf('rel. diff Cov vs inv(A_w''A_w) = %.3e\n', ...
@@ -125,12 +128,41 @@ fprintf('max |z| = %.2f\n', max(abs(z)));
 fprintf('chi2/nu = %.1f\n', chi2_nu);
 fprintf('max |total error| = %.4f %%\n', max(abs((c_w' - Cd_true)./Cd_true))*100);
 
-% Plot
+%% Plotting
+Mf = 0.80:0.001:1.20;
+figDir = fullfile(fileparts(mfilename('fullpath')), '..', 'docs', 'figures');
+if ~isfolder(figDir), mkdir(figDir); end
+
+% F2: truth curve, nodes and hat functions
 figure
-errorbar(nodes(:), 100*err_noise./Cd_true(:), 100*1.96*se./Cd_true(:), 'wo'); 
+subplot(2,1,1)
+plot(Mf, interp1(M_tab, Cd_tab, Mf, 'pchip'), 'k-', 'LineWidth', 1.5); hold on
+plot(nodes, Cd_true, 'ro', 'MarkerFaceColor', 'r')
+ylabel('C_d'); grid on
+legend('Truth C_d(M)', 'Node values c_j', 'Location', 'northwest')
+title('Truth curve and the 9 unknowns')
+subplot(2,1,2)
+for jj = 2:n-1
+    plot(nodes(jj) + [-dM 0 dM], [0 1 0], 'Color', [0.7 0.7 0.7]); hold on
+end
+plot([0.80 0.85], [1 0], 'm-', 'LineWidth', 2)
+plot([1.15 1.20], [0 1], 'm-', 'LineWidth', 2)
+plot([0.85 0.90 0.95], [0 1 0], 'r-', 'LineWidth', 1.5)
+plot([0.90 0.95 1.00], [0 1 0], 'b-', 'LineWidth', 1.5)
+plot([0.92 0.92], [0.6 0.4], 'ko', 'MarkerFaceColor', 'k')
+xline(0.92, 'k--');
+text(0.805, 0.95, 'half hat (node 0.80)', 'Color', 'm')
+text(1.195, 0.95, 'half hat (node 1.20)', 'Color', 'm', 'HorizontalAlignment', 'right')
+xlim([0.80 1.20]); ylim([0 1.1])
+xlabel('Mach'); ylabel('\phi_j(M)'); grid on
+title('Hat functions: at M = 0.92, \phi_{0.90} = 0.6 and \phi_{0.95} = 0.4')
+exportgraphics(gcf, fullfile(figDir, 'F3_recovery.pdf'), 'ContentType', 'vector')
+figure
+errorbar(nodes(:), 100*err_noise./Cd_true(:), 100*1.96*se./Cd_true(:), 'ko'); 
 yline(0, 'k--');
 xlabel('Mach'); 
 ylabel('Noise-only error (% of C_d)'); 
 title('Noise error vs. predicted 95% interval (ADXL357)')
 hold on
 grid on
+exportgraphics(gcf, fullfile(figDir, 'F3_noise.pdf'), 'ContentType', 'vector')
