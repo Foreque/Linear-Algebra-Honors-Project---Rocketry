@@ -15,7 +15,7 @@ N               = round(t_max / dt) +1; %Steps in the entire sim
 a               = zeros(1,N);      % acceleration array
 launchAlt       = 0;                 % launch site elevation above sea level, m
 useAtm          = true;
-motorFile       = 'data/AeroTech_L1940X.eng';
+motorFile       = fullfile(fileparts(mfilename('fullpath')), '..', 'data', 'AeroTech_L1940X.eng');
 useMassDrop     = true;
 %% Loading RasAero Data from function "loadRasAero"
 ras = loadRasAero();                     % read the CSVs and fit the atmosphere once
@@ -155,7 +155,7 @@ title('Thrust over Time')
 grid on
 % Mass over time
 figure
-plot(t, m_grid, 'w', Linewidth = 1)
+plot(t, m_grid, 'k', Linewidth = 1)
 xlabel('Time (s)')
 ylabel('Mass (kg)')
 title('Mass over Time')

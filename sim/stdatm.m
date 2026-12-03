@@ -4,9 +4,9 @@ function [rho, Tair, p, c] = stdatm(z)
 % speed of sound - at a specific given height (z). The validity of this
 % model
 % is from 0-11km. 
-% The inputs are - rho (kg/m^3) | Tair (Kelvin) | p
+% The input is z - height above sea level (m); can be vector or scalar.
+% The outputs are - rho (kg/m^3) | Tair (Kelvin) | p
 % (Pascals) | c (m/s) |
-% The output is z - height above sea level (m); can be vector or scalar.
 
 % Constants (US Standard Atmosphere 1976)
 T_0 = 288.15; % sea-level temp, K
@@ -17,7 +17,7 @@ g0 = 9.80665; %standards defined value
 R = 287.05; %J/(kg*K)
 exponent = g0/(L*R);
 
-% Error for any height above 11,000km
+% Error for any height above 11 km
 if any(z>11000)
     error('Model only valid up to 11km')
 end

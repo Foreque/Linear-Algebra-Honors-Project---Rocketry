@@ -32,7 +32,7 @@ dM = 0.05; % node spacing
 n = numel(nodes); % number of unknowns
 Ns = numel(f_mask); % number of samples in the masked force vector (transonic)
 % creating empty system Ax = b
-A = zeros(Ns, n); % creates a 1500 x 9 zero matrix
+A = zeros(Ns, n); % creates an Ns x 9 zero matrix
 b = -f_mask(:); % f is negative because drag points downward. 
 % filling A
 for r = 1:Ns
@@ -44,7 +44,7 @@ for r = 1:Ns
     A(r,j+1) = s*wq; % same as comment above
 end
 % checking rows
-for r = [1, 750, Ns] % checks first, middle, and last rows only
+for r = [1, round(Ns/2), Ns] % checks first, middle, and last rows only
     fprintf('row %4d: nnz = %d | row sum = %.6f | qS/m = %.6f\n', ...
         r, nnz(A(r,:)), sum(A(r,:)), q_mask(r)*S/m_mask(r));
 end
@@ -76,7 +76,7 @@ sigma_357 = g0 * sqrt((nd_357)^2*b_w_357+lsb_357^2/12);
 
 % recreating the noisy measurements
 rng(1); % fixes random seed, so I get the same "random" noise on every run
-sig = sigma_357*ones(Ns,1); % 1500x1 column with one sigma per sample
+sig = sigma_357*ones(Ns,1); % Ns x 1 column with one sigma per sample
 b_n = b + sig .* randn(Ns, 1); % adding noise to b
 
 % Weighted Least Squares
@@ -156,6 +156,15 @@ text(1.195, 0.95, 'half hat (node 1.20)', 'Color', 'm', 'HorizontalAlignment', '
 xlim([0.80 1.20]); ylim([0 1.1])
 xlabel('Mach'); ylabel('\phi_j(M)'); grid on
 title('Hat functions: at M = 0.92, \phi_{0.90} = 0.6 and \phi_{0.95} = 0.4')
+exportgraphics(gcf, fullfile(figDir, 'F2_basis.pdf'), 'ContentType', 'vector')
+
+% F3: recovered node values with 95% error bars, on top of the truth curve
+figure
+plot(Mf, interp1(M_tab, Cd_tab, Mf, 'pchip'), 'k-', 'LineWidth', 1.5); hold on % truth curve as a line
+errorbar(nodes(:), c_w, 1.96*se, 'ro', 'MarkerFaceColor', 'r') % WLS estimate at each node, bars = 1.96 se (95%)
+xlabel('Mach'); ylabel('C_d'); grid on
+legend('Truth C_d(M) (RasAero II, power-off)', 'Recovered c_j with 95% error bars', 'Location', 'northwest')
+title('C_d(M) recovery from noisy ADXL357 data')
 exportgraphics(gcf, fullfile(figDir, 'F3_recovery.pdf'), 'ContentType', 'vector')
 figure
 errorbar(nodes(:), 100*err_noise./Cd_true(:), 100*1.96*se./Cd_true(:), 'ko'); 

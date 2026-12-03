@@ -38,7 +38,13 @@ Workflow: known Cd(M) → simulate trajectory → sample and add sensor noise �
 | Oct 23 | Conditioning analysis and baseline drag recovery on synthetic data |
 | Nov 13 | Weighted least squares and uncertainty quantification |
 | Nov 25 | Rough draft to Prof. Singh |
-| Dec 4 | Final report, code, and poster |
+| Dec 6 | Final report, code, and poster |
+
+## How to run
+
+1. `sim/Stage_5.m` (writes `data/stage5_out.mat`)
+2. `analysis/extract_Cd.m` (baseline recovery; figures F2, F3)
+3. `analysis/sweepTrajectories.m` (mass sweep; figures F4, F5)
 
 ## Tools
 

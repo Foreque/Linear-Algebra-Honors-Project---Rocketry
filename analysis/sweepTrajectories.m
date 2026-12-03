@@ -21,9 +21,8 @@ smin   = NaN(1, nRun);
 col9   = NaN(1, nRun);
 % Loading RasAero Data
 ras = loadRasAero();                     % read the CSVs and fit the atmosphere once
-out = simFlight(m_wet, ras);             % each run reuses the same tables
 for p = 1:nRun
-    o = simFlight(masses(p));
+    o = simFlight(masses(p), ras);       % pass the tables in explicitly
 
     t  = o.t(1:end-1);
     v  = o.v(1:end-1);
